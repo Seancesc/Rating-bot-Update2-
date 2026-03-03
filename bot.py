@@ -64,13 +64,15 @@ async def on_interaction(interaction):
             res = manager.add_winner(user_id, prize_id)
 
             if res:
+                manager.add_coins(user_id, 10)  # 🎉 tambah koin
+
                 img = manager.get_prize_img(prize_id)
                 if img and os.path.exists(f'img/{img}'):
                     with open(f'img/{img}', 'rb') as photo:
                         file = discord.File(photo)
                         await interaction.response.send_message(
                             file=file,
-                            content="Selamat, kamu mendapatkan gambar!"
+                            content="Selamat, kamu mendapatkan gambar! (+10 koin)"
                         )
             else:
                 await interaction.response.send_message(
@@ -82,6 +84,55 @@ async def on_interaction(interaction):
                 content="Maaf, 3 orang sudah mendapatkan gambar ini.",
                 ephemeral=True
             )
+
+
+@bot.command()
+async def coins(ctx):
+    user_id = ctx.author.id
+    amount = manager.get_coins(user_id)
+    await ctx.send(f"Koin kamu: {amount}")
+
+
+@bot.command()
+async def resend(ctx):
+    user_id = ctx.author.id
+    coins = manager.get_coins(user_id)
+
+    if coins < 5:
+        await ctx.send("Koin tidak cukup! Butuh 5 koin.")
+        return
+
+    prize = manager.get_random_prize()
+    if not prize:
+        await ctx.send("Tidak ada hadiah tersedia.")
+        return
+
+    prize_id, img = prize[:2]
+    hide_img(img)
+
+    user = await bot.fetch_user(user_id)
+    await send_image(user, f'hidden_img/{img}', prize_id)
+
+    manager.add_coins(user_id, -5)
+    await ctx.send("Gambar dikirim ulang! (-5 koin)")
+
+
+@bot.command()
+@commands.has_permissions(administrator=True)
+async def addimage(ctx):
+    if not ctx.message.attachments:
+        await ctx.send("Kirim gambar bersama command ini.")
+        return
+
+    attachment = ctx.message.attachments[0]
+    if not os.path.exists("img"):
+        os.makedirs("img")
+
+    file_path = f"img/{attachment.filename}"
+    await attachment.save(file_path)
+
+    manager.add_prize([(attachment.filename,)])
+    await ctx.send("Gambar berhasil ditambahkan!")
 
 
 @bot.command()

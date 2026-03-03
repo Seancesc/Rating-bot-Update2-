@@ -17,7 +17,8 @@ class DatabaseManager:
             conn.execute('''
             CREATE TABLE IF NOT EXISTS users (
                 user_id INTEGER PRIMARY KEY,
-                user_name TEXT
+                user_name TEXT,
+                coins INTEGER DEFAULT 0
             )
             ''')
 
@@ -43,7 +44,7 @@ class DatabaseManager:
         conn = sqlite3.connect(self.database)
         with conn:
             conn.execute(
-                'INSERT OR IGNORE INTO users VALUES (?, ?)',
+                'INSERT OR IGNORE INTO users (user_id, user_name) VALUES (?, ?)',
                 (user_id, user_name)
             )
 
@@ -73,6 +74,25 @@ class DatabaseManager:
                 (user_id, prize_id, win_time)
             )
             return 1
+
+    def add_coins(self, user_id, amount):
+        conn = sqlite3.connect(self.database)
+        with conn:
+            conn.execute(
+                "UPDATE users SET coins = coins + ? WHERE user_id = ?",
+                (amount, user_id)
+            )
+
+    def get_coins(self, user_id):
+        conn = sqlite3.connect(self.database)
+        with conn:
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT coins FROM users WHERE user_id = ?",
+                (user_id,)
+            )
+            result = cur.fetchone()
+            return result[0] if result else 0
 
     def mark_prize_used(self, prize_id):
         conn = sqlite3.connect(self.database)
@@ -147,7 +167,6 @@ class DatabaseManager:
             return cur.fetchall()
 
 
-# 🔥 Blur image
 def hide_img(img_name):
     if not os.path.exists("hidden_img"):
         os.makedirs("hidden_img")
@@ -162,14 +181,12 @@ def hide_img(img_name):
     cv2.imwrite(f'hidden_img/{img_name}', pixel)
 
 
-# 🔥 SAFE COLLAGE
 def create_collage(image_paths):
     images = []
 
     for path in image_paths:
         img = cv2.imread(path)
         if img is None:
-            print(f"Image not found: {path}")
             continue
         images.append(img)
 
@@ -195,12 +212,3 @@ def create_collage(image_paths):
         ] = image
 
     return collage
-
-
-if __name__ == '__main__':
-    manager = DatabaseManager(DATABASE)
-    manager.create_tables()
-    if os.path.exists("img"):
-        prizes_img = os.listdir('img')
-        data = [(x,) for x in prizes_img]
-        manager.add_prize(data)
